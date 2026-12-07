@@ -40,6 +40,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()    // ver el catálogo: público
                         .requestMatchers("/api/productos/**").hasRole("ADMIN")               // crear/editar/eliminar: ADMIN
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")                // gestión de usuarios: ADMIN
+
+                        .requestMatchers(HttpMethod.GET, "/api/ordenes").hasRole("ADMIN")    // ver TODAS las órdenes: ADMIN
+
                         .anyRequest().authenticated()                                        // lo demás: con token
                 )
                 .oauth2ResourceServer(oauth -> oauth
