@@ -1,7 +1,10 @@
 package com.tgs.ecommerce.controller;
 
+import com.tgs.ecommerce.dto.LoginRequest;
+import com.tgs.ecommerce.dto.LoginResponse;
 import com.tgs.ecommerce.dto.RegistroRequest;
 import com.tgs.ecommerce.dto.UsuarioResponse;
+import com.tgs.ecommerce.service.AuthService;
 import com.tgs.ecommerce.service.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final UsuarioService usuarioService;
+    private final AuthService authService;
 
     // POST /api/auth/registro → 201, o 409 si el email ya existe
     @PostMapping("/registro")
@@ -22,5 +26,9 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.registrar(req));
     }
 
-    // El login (POST /api/auth/login) lo agregamos en el Paso 5 con JWT
+    // POST /api/auth/login → 200 con el token, o 401 si las credenciales fallan
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest req) {
+        return authService.login(req);
+    }
 }

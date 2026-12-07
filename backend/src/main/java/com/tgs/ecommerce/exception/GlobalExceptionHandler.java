@@ -34,4 +34,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> conflicto(ConflictoException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
     }
+
+
+    @ExceptionHandler(CredencialesInvalidasException.class)   // → 401
+    public ResponseEntity<Map<String, Object>> credencialesInvalidas(CredencialesInvalidasException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", ex.getMessage()));
+    }
 }
