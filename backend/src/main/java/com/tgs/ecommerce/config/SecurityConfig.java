@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -17,15 +18,19 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
 
-    @Value("${app.jwt.secret}")          // lee la clave de application.properties
+    @Value("${app.jwt.secret}")
     private String secret;
 
     // ---------- REGLAS DE ACCESO ----------
@@ -33,23 +38,33 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))  // sin sesiones: JWT
+                .cors(Customizer.withDefaults())                                         // usa corsConfigurationSource()
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()                         // registro y login: públicos
-                        .requestMatchers("/error").permitAll()                               // ver errores inesperados (500) sin taparlos con 401
-                        .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()    // ver el catálogo: público
+                        .requestMatchers("/api/auth/**").permitAll()                         // registro y login
+                        .requestMatchers("/error").permitAll()                               // ver errores reales
+                        .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()    // catálogo y búsqueda: públicos
                         .requestMatchers("/api/productos/**").hasRole("ADMIN")               // crear/editar/eliminar: ADMIN
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")                // gestión de usuarios: ADMIN
-
-                        .requestMatchers(HttpMethod.GET, "/api/ordenes").hasRole("ADMIN")    // ver TODAS las órdenes: ADMIN
-
-                        .requestMatchers("/api/reportes/**").hasRole("ADMIN")                // reportes: solo ADMIN
-
+                        .requestMatchers(HttpMethod.GET, "/api/ordenes").hasRole("ADMIN")    // todas las órdenes: ADMIN
+                        .requestMatchers("/api/reportes/**").hasRole("ADMIN")                // reportes: ADMIN
                         .anyRequest().authenticated()                                        // lo demás: con token
                 )
                 .oauth2ResourceServer(oauth -> oauth
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));    // valida el token
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
+    }
+
+    // ---------- CORS: permite que Angular (localhost:4200) llame a la API ----------
+    @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     // ---------- CONTRASEÑAS ----------
@@ -58,18 +73,17 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // ---------- JWT: firmar y validar ----------
+    // ---------- JWT ----------
     @Bean
-    JwtEncoder jwtEncoder() {                                  // crea y firma tokens (login)
+    JwtEncoder jwtEncoder() {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey()));
     }
 
     @Bean
-    JwtDecoder jwtDecoder() {                                  // valida firma y vencimiento en cada petición
+    JwtDecoder jwtDecoder() {
         return NimbusJwtDecoder.withSecretKey(secretKey()).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
-    // Lee el claim "rol" del token y lo convierte en ROLE_ADMIN / ROLE_CLIENTE para hasRole(...)
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();

@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
 @Builder
-public class ConfigDescuento {
+public class ConfigDescuento extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
