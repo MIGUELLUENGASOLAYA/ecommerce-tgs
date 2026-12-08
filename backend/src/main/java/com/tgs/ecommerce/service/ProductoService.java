@@ -31,6 +31,11 @@ public class ProductoService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProductoResponse> listarActivos() {
+        return productoRepository.findByActivoTrue().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public ProductoResponse obtener(Long id) {
         return toResponse(buscar(id));
     }

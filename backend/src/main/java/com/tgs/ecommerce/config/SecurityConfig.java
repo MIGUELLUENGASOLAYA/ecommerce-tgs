@@ -43,6 +43,8 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.GET, "/api/ordenes").hasRole("ADMIN")    // ver TODAS las órdenes: ADMIN
 
+                        .requestMatchers("/api/reportes/**").hasRole("ADMIN")                // reportes: solo ADMIN
+
                         .anyRequest().authenticated()                                        // lo demás: con token
                 )
                 .oauth2ResourceServer(oauth -> oauth
