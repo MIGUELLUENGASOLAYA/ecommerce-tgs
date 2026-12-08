@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.math.BigDecimal;
 
 import java.util.List;
 
@@ -23,6 +24,17 @@ public class ProductoController {
     @GetMapping
     public List<ProductoResponse> listar() {
         return service.listar();
+    }
+
+    // GET /api/productos/buscar?nombre=&categoria=&precioMin=&precioMax=&activo=
+    @GetMapping("/buscar")
+    public List<ProductoResponse> buscar(
+            @RequestParam(name = "nombre", required = false) String nombre,
+            @RequestParam(name = "categoria", required = false) String categoria,
+            @RequestParam(name = "precioMin", required = false) BigDecimal precioMin,
+            @RequestParam(name = "precioMax", required = false) BigDecimal precioMax,
+            @RequestParam(name = "activo", defaultValue = "true") Boolean activo) {    // por defecto, solo activos
+        return service.buscar(nombre, categoria, precioMin, precioMax, activo);
     }
 
     // GET /api/productos/1 → 200, o 404 si no existe

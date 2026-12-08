@@ -10,6 +10,10 @@ import com.tgs.ecommerce.repository.ProductoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.tgs.ecommerce.repository.ProductoSpecifications;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import java.math.BigDecimal;
 
 import java.util.List;
 
@@ -33,6 +37,19 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarActivos() {
         return productoRepository.findByActivoTrue().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductoResponse> buscar(String nombre, String categoria,
+                                         BigDecimal precioMin, BigDecimal precioMax, Boolean activo) {
+        Specification<Producto> filtro = Specification.allOf(          // une todas las piezas con AND
+                ProductoSpecifications.nombreContiene(nombre),
+                ProductoSpecifications.categoriaIgual(categoria),
+                ProductoSpecifications.precioDesde(precioMin),
+                ProductoSpecifications.precioHasta(precioMax),
+                ProductoSpecifications.activo(activo));
+        return productoRepository.findAll(filtro, Sort.by("nombre")).stream()   // ordenado por nombre
+                .map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
