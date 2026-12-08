@@ -8,7 +8,7 @@ import lombok.*;
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
 @Builder
-public class Inventario {
+public class Inventario extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

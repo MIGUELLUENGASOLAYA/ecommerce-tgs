@@ -12,7 +12,7 @@ import java.util.List;
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
 @Builder
-public class Orden {
+public class Orden extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

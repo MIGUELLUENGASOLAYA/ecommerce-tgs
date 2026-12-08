@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 @Getter @Setter               // Lombok genera getters y setters
 @NoArgsConstructor @AllArgsConstructor
 @Builder
-public class Producto {
+public class Producto extends Auditable {
 
     @Id                                                   // llave primaria
     @GeneratedValue(strategy = GenerationType.IDENTITY)   // la BD genera el id (1, 2, 3...)
