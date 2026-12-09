@@ -7,6 +7,7 @@ RUN mvn -q package -DskipTests
 
 # Etapa 2: imagen liviana solo con Java para ejecutar
 FROM eclipse-temurin:21-jre
+LABEL org.opencontainers.image.source="https://github.com/MIGUELLUENGASOLAYA/ecommerce-tgs"
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
