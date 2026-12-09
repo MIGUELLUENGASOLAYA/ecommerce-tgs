@@ -11,6 +11,30 @@ Servicio de e-commerce para gestionar **productos, inventario y órdenes**, con 
 
 ---
 
+## Cumplimiento del enunciado
+
+| Requisito | Cómo se cumple | Dónde verlo |
+|---|---|---|
+| Servicio en Spring Boot + frontend con Node y TypeScript | Spring Boot (Java 21) y Angular | `backend/`, `frontend/` |
+| Gestión de productos, inventarios y órdenes | API REST y pantallas de administración y compra | `/api/productos`, `/api/ordenes` |
+| a) Login | JWT firmado con el rol del usuario | `/api/auth/login` |
+| b) Creación de usuario | Registro público (CLIENTE) y creación por ADMIN con rol | `/api/auth/registro`, `/api/usuarios` |
+| c) Gestión de usuarios | Cambio de rol y activación/desactivación | `/api/usuarios/{id}/rol`, `/estado` |
+| d) CRUD | Productos completo; inventario con el producto y ajuste de stock; órdenes de creación y consulta (supuesto 8) | `/api/productos`, `/api/ordenes` |
+| e) Reportes i, ii, iii | Productos activos, top 5 más vendidos, top 5 clientes frecuentes | `/api/reportes/*` |
+| f) Búsqueda por criterios | Nombre, categoría, rango de precio y estado, combinables | `/api/productos/buscar` |
+| g) Auditoría | Creado/modificado por y fecha, automático con JPA Auditing | Columnas `creado_por`, `modificado_por` |
+| Descuentos a, b, c | 10 % por rango, 50 % pedido aleatorio, +5 % cliente frecuente | `DescuentoService` y su tabla de reglas |
+| Versionamiento (obligatorio) | Git Flow con Pull Requests | Pestaña Pull requests |
+| Pruebas unitarias (obligatorio) | JUnit 5, Mockito y prueba parametrizada | `backend/src/test` |
+| CI/CD (plus) | CI en cada push y PR; CD publica imágenes en GHCR | Pestaña Actions |
+| Contenerización (plus) | Base de datos, backend y frontend en Docker Compose | `docker-compose.yml` |
+| Análisis estático (plus) | GitHub CodeQL sobre Java y TypeScript | Pestaña Security |
+| Documentación en Markdown (plus) | Este README con diagramas y leyendas | — |
+| Entregable: base de datos | Esquema en `database/schema.sql` | `database/` |
+
+
+
 ## Cómo ejecutarlo
 
 **Requisitos:** Java 21, Node.js 20+, Docker Desktop.
@@ -254,6 +278,23 @@ La colección de Postman está en la carpeta `postman/`. Para usarla: importarla
 Implementada con **JPA Auditing**. Las tablas de productos, inventarios, usuarios, órdenes y configuración registran automáticamente `creado_por`, `fecha_creacion`, `modificado_por` y `fecha_modificacion`. El usuario se toma del JWT de la petición (o `sistema` en procesos internos).
 
 ---
+
+## Decisiones de diseño
+
+| Decisión | Alternativa considerada | Por qué se eligió |
+|---|---|---|
+| Monolito modular en capas | Microservicios | El alcance es acotado; un solo servicio bien organizado es más simple de construir, probar y desplegar, y las capas permiten separarlo después si crece |
+| PostgreSQL (relacional) | Base NoSQL | Órdenes, inventario y reportes necesitan transacciones y relaciones; los reportes son consultas con `GROUP BY` |
+| JWT stateless | Sesiones en servidor | No guarda estado, escala horizontalmente y es el estándar para APIs consumidas por un frontend separado |
+| DTOs separados de las entidades | Exponer las entidades | Controla qué entra y qué sale, valida antes del negocio y desacopla la API de la base de datos |
+| Descuentos calculados solo en el backend | Calcularlos en el frontend | El servidor es la única fuente de verdad; el cliente no puede manipular el precio |
+| `BigDecimal` para dinero | `double` | `double` tiene errores de redondeo |
+| Precio congelado en el detalle de la orden | Leer el precio actual del producto | Si el precio cambia, las órdenes pasadas conservan lo que realmente se pagó |
+| Borrado lógico | Borrado físico | Conserva el historial que necesitan las órdenes y los reportes |
+| Búsqueda con Specifications | Un método por combinación de filtros | Filtros opcionales combinables sin multiplicar métodos |
+| Auditoría con JPA Auditing | Registrar a mano en cada servicio | Automática, centralizada y sin repetir código |
+| Docker Compose | Instalar cada componente a mano | Cualquier persona levanta todo el sistema con un comando |
+
 
 ## Principios de arquitectura
 
