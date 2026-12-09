@@ -102,19 +102,42 @@ erDiagram
 
 ### Estructura del backend
 
-### Vista de despliegue (Docker Compose)
+### Vista de despliegue (UML, Docker Compose)
 
 ```mermaid
-flowchart LR
-    B["Navegador del usuario"] -- "http://localhost:4200" --> FE
-    B -- "REST + JWT<br/>http://localhost:8080" --> BE
-    subgraph DC["Docker Compose"]
-        FE["ecommerce-frontend<br/>Nginx + Angular compilado<br/>puerto 4200 → 80"]
-        BE["ecommerce-backend<br/>Java 21 · Spring Boot<br/>puerto 8080"]
-        DB[("ecommerce-db<br/>PostgreSQL 16<br/>volumen db_data")]
-        BE -- "JDBC · db:5432" --> DB
+flowchart TB
+    subgraph PC["«device» Equipo del usuario"]
+        NAV["«execution environment»<br/>Navegador web"]
     end
+    subgraph HOST["«device» Servidor con Docker"]
+        subgraph ENGINE["«execution environment» Docker Engine · Docker Compose"]
+            subgraph CFE["«container» ecommerce-frontend · Nginx"]
+                A1["«artifact»<br/>Angular compilado (dist/)"]
+            end
+            subgraph CBE["«container» ecommerce-backend · JRE 21"]
+                A2["«artifact»<br/>app.jar (Spring Boot)"]
+            end
+            subgraph CDB["«container» ecommerce-db · PostgreSQL 16"]
+                A3[("«schema» ecommerce<br/>volumen db_data")]
+            end
+        end
+    end
+    NAV -- "HTTP :4200" --> CFE
+    NAV -- "HTTP · REST + JWT :8080" --> CBE
+    CBE -- "JDBC :5432" --> CDB
 ```
+
+**Leyenda**
+
+| Elemento | Significado |
+|---|---|
+| «device» | Nodo físico: la máquina del usuario o el servidor |
+| «execution environment» | Software que ejecuta otros componentes: el navegador o Docker Engine |
+| «container» | Contenedor Docker con su servidor (Nginx, Java o PostgreSQL) |
+| «artifact» | Lo que se despliega: el `app.jar` o los archivos compilados de Angular |
+| Cilindro | Almacenamiento persistente |
+| Caja dentro de caja | "Se ejecuta dentro de" |
+| Flecha con texto | Ruta de comunicación, con su protocolo y puerto |
 
 El contenedor de Nginx solo entrega los archivos de Angular; el navegador llama directamente a la API. Dentro de Docker, el backend llega a la base de datos por el nombre del servicio (`db`), y el volumen `db_data` conserva los datos aunque se reinicien los contenedores.
 
@@ -129,7 +152,15 @@ flowchart LR
     CD --> R[("GitHub Container Registry<br/>ghcr.io")]
     R -. "docker pull" .-> S["Cualquier servidor<br/>con Docker"]
 ```
+**Leyenda**
 
+| Elemento | Significado |
+|---|---|
+| Rectángulo | Actor o etapa del pipeline |
+| Cilindro | Registro de imágenes: almacena los artefactos publicados |
+| Flecha continua | La etapa siguiente se dispara automáticamente |
+| Texto sobre la flecha | Evento o condición ("si pasa en main") |
+| Flecha punteada | Paso fuera del pipeline: un servidor descarga la imagen cuando se despliega |
 
 ```
 com.tgs.ecommerce
