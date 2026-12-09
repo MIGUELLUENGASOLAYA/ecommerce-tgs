@@ -40,6 +40,17 @@ Los clientes se registran desde la pantalla de login.
 
 ---
 
+### Ejecutar todo con Docker
+
+```bash
+docker compose up -d --build
+```
+Levanta PostgreSQL, el backend (http://localhost:8080) y el frontend con Nginx (http://localhost:4200).
+
+**Base de datos:** el esquema se crea automáticamente con JPA al arrancar. Como referencia, el script de la estructura está en `database/schema.sql`.
+
+
+
 ## Arquitectura
 
 Arquitectura en capas, con un frontend desacoplado que consume una API REST protegida con JWT.
@@ -91,6 +102,35 @@ erDiagram
 
 ### Estructura del backend
 
+### Vista de despliegue (Docker Compose)
+
+```mermaid
+flowchart LR
+    B["Navegador del usuario"] -- "http://localhost:4200" --> FE
+    B -- "REST + JWT<br/>http://localhost:8080" --> BE
+    subgraph DC["Docker Compose"]
+        FE["ecommerce-frontend<br/>Nginx + Angular compilado<br/>puerto 4200 → 80"]
+        BE["ecommerce-backend<br/>Java 21 · Spring Boot<br/>puerto 8080"]
+        DB[("ecommerce-db<br/>PostgreSQL 16<br/>volumen db_data")]
+        BE -- "JDBC · db:5432" --> DB
+    end
+```
+
+El contenedor de Nginx solo entrega los archivos de Angular; el navegador llama directamente a la API. Dentro de Docker, el backend llega a la base de datos por el nombre del servicio (`db`), y el volumen `db_data` conserva los datos aunque se reinicien los contenedores.
+
+### Pipeline CI/CD
+
+```mermaid
+flowchart LR
+    D["Desarrollador"] -- "push / Pull Request" --> GH["GitHub"]
+    GH --> CI["CI · GitHub Actions<br/>compila y ejecuta pruebas"]
+    GH --> CQ["CodeQL<br/>análisis estático"]
+    CI -- "si pasa en main" --> CD["CD · GitHub Actions<br/>construye imágenes Docker"]
+    CD --> R[("GitHub Container Registry<br/>ghcr.io")]
+    R -. "docker pull" .-> S["Cualquier servidor<br/>con Docker"]
+```
+
+
 ```
 com.tgs.ecommerce
  ├── config       → seguridad (JWT, roles, CORS), auditoría y datos iniciales
@@ -117,6 +157,7 @@ El enunciado deja varios puntos abiertos. Estas son las decisiones tomadas, toda
 | 5 | Cliente frecuente = **3 o más órdenes previas** | El enunciado no lo define; queda configurable |
 | 6 | El **rango de fechas** se guarda en base de datos (`config_descuento`) | "Parametrizado" |
 | 7 | Pedido aleatorio: el sistema elige **N productos activos con stock**, 1 unidad de cada uno | El enunciado no define el mecanismo |
+| 8 | Las órdenes **no se editan ni se eliminan** una vez registradas | Conservar la trazabilidad contable y la coherencia de inventario y reportes; la anulación con devolución de stock queda como mejora |
 
 | ¿En rango? | ¿Aleatorio? | ¿Frecuente? | Descuento |
 |---|---|---|---|
@@ -242,7 +283,8 @@ Implementada con **JPA Auditing**. Las tablas de productos, inventarios, usuario
   - `DescuentoServiceTest`: 13 casos, incluida una prueba **parametrizada** con la tabla completa de reglas, valores límite del rango y redondeo.
   - `ProductoServiceTest`: creación con inventario, recurso inexistente y borrado lógico.
 - **CI con GitHub Actions:** en cada push y Pull Request se compila el backend y se ejecutan las pruebas contra un PostgreSQL temporal.
-
+- **Análisis estático:** GitHub CodeQL (code scanning) sobre Java y TypeScript.
+- **Entrega continua (CD):** cuando el CI termina con éxito en `main`, GitHub Actions construye las imágenes Docker del backend y del frontend y las publica en GitHub Container Registry (`ghcr.io`), versionadas con el commit y listas para desplegar.
 ```bash
 cd backend
 ./mvnw test
@@ -262,5 +304,5 @@ Se usó **Git Flow**: `main` (entregable), `develop` (integración) y una rama `
 - Endpoint y pantalla para que el ADMIN administre el rango de descuento.
 - Reactivación de productos dados de baja.
 - Paginación en listados y reportes.
-- Dockerfile para backend y frontend (despliegue completo con Docker Compose).
+- Despliegue continuo a un entorno en la nube a partir de las imágenes publicadas.
 - Pruebas de integración y end-to-end, y análisis estático con SonarQube.
