@@ -58,6 +58,22 @@ flowchart LR
     R --> DB[("PostgreSQL 16<br/>Docker")]
 ```
 
+**Leyenda**
+
+| Elemento | Significado |
+|---|---|
+| Rectángulo | Componente de software (una pieza con una responsabilidad) |
+| Recuadro "Backend Spring Boot" | Límite del contenedor: todo lo que está adentro se ejecuta en la misma aplicación |
+| Cilindro | Almacenamiento persistente (base de datos) |
+| Flecha continua → | Llamada o dependencia: el origen usa al destino |
+| Texto sobre la flecha | Protocolo o dato que viaja (REST + JSON, token JWT) |
+| Flecha punteada ⇢ | Responsabilidad transversal: atiende a todas las capas (manejo de errores) |
+| Usuario | Actor que usa el sistema, con rol ADMIN o CLIENTE |
+
+**Flujo de una petición:** el usuario actúa en Angular → la petición viaja por HTTP con el JWT → el filtro de seguridad valida el token y el rol → el Controller valida el DTO → el Service aplica las reglas de negocio dentro de una transacción → el Repository lee o escribe en PostgreSQL → la respuesta vuelve como DTO. Si algo falla en cualquier capa, el GlobalExceptionHandler la convierte en un código HTTP claro.
+
+**Notación del modelo de datos:** `||` = exactamente uno · `o{` = cero o muchos · `|{` = uno o muchos.
+
 ### Modelo de datos
 
 ```mermaid
@@ -167,23 +183,58 @@ Implementada con **JPA Auditing**. Las tablas de productos, inventarios, usuario
 
 ---
 
-## Patrones y principios aplicados
+## Principios de arquitectura
 
-| Patrón / principio | Dónde |
+| Principio | Cómo se aplica |
 |---|---|
-| Arquitectura en capas | controller → service → repository |
-| Repository | Spring Data JPA |
-| DTO | Contratos de la API separados de las entidades |
-| Inyección de dependencias | Constructores (`@RequiredArgsConstructor`) |
-| Builder | Creación de entidades con Lombok |
-| Specification | Búsqueda con filtros combinables |
-| Observer | Auditoría (`AuditingEntityListener`) e interceptor/eventos en Angular |
-| Manejo centralizado de errores | `@RestControllerAdvice` |
-| SOLID (S, D) | `DescuentoService` aislado y sin dependencias de infraestructura |
-| Borrado lógico | Productos y usuarios se desactivan, no se eliminan |
-| Transacciones (todo o nada) | Creación de órdenes y descuento de inventario |
+| Separación de responsabilidades | Cada capa tiene un único propósito: presentación (controller), negocio (service) y datos (repository) |
+| Bajo acoplamiento, alta cohesión | Las capas se comunican por interfaces y DTOs; la regla de descuentos vive aislada en `DescuentoService` |
+| Fuente única de verdad | El backend calcula descuentos, stock y permisos; el frontend solo muestra los resultados |
+| API sin estado (stateless) | No hay sesiones en el servidor: cada petición trae su JWT, lo que facilita escalar horizontalmente |
+| Mínimo privilegio | El registro público solo crea clientes; cada endpoint exige el rol mínimo necesario |
+| Defensa en profundidad | Validación en el frontend (guards), en el contrato (DTO + Bean Validation) y en la seguridad del backend |
+| Fallar rápido (fail fast) | Los datos inválidos se rechazan con 400 antes de llegar a la lógica de negocio o a la base de datos |
+| Configuración externalizada | Porcentajes, reglas de cliente frecuente y duración del token se cambian sin recompilar |
+| Integridad de datos | Transacciones "todo o nada" y borrado lógico para no perder el historial |
 
----
+## Patrones aplicados
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Arquitectura en capas | controller → service → repository | Organizar responsabilidades |
+| Repository | Spring Data JPA | Aislar el acceso a datos |
+| DTO | `dto/` (records) | Contrato de la API independiente de las entidades |
+| Inyección de dependencias | Constructores (`@RequiredArgsConstructor`) | Bajo acoplamiento y pruebas con mocks |
+| Builder | Entidades con Lombok | Crear objetos de forma legible |
+| Specification | `ProductoSpecifications` | Filtros de búsqueda combinables |
+| Observer | Auditoría JPA (`AuditingEntityListener`), eventos e interceptor en Angular | Reaccionar a cambios sin acoplar el código |
+| Chain of Responsibility | `SecurityFilterChain` | Cada filtro de seguridad procesa la petición en cadena |
+| Controller Advice | `GlobalExceptionHandler` | Manejo centralizado de errores |
+| Strategy (parametrización) | `DescuentoService` con porcentajes configurables | Cambiar reglas de negocio sin tocar el código |
+| Soft Delete | Productos y usuarios (`activo`) | Conservar historial para órdenes y reportes |
+
+## Buenas prácticas
+
+- **SOLID:** responsabilidad única por clase (S) y dependencia de abstracciones (D).
+- **Contratos explícitos:** DTOs con validaciones declarativas (`@NotBlank`, `@DecimalMin`, `@Email`).
+- **Dinero con `BigDecimal`** y redondeo `HALF_UP`, nunca `double`.
+- **Códigos HTTP semánticos:** 200, 201, 204, 400, 401, 403, 404 y 409, con mensajes claros.
+- **Seguridad:** contraseñas con BCrypt, JWT firmado, mensaje genérico en el login, el cliente de la orden se toma del token.
+- **Pruebas unitarias** de las reglas de negocio, incluidos valores límite y pruebas parametrizadas.
+- **Integración continua:** cada push y Pull Request compila y ejecuta las pruebas.
+- **Git Flow** con ramas por funcionalidad, Pull Requests y commits convencionales (`feat`, `test`, `docs`, `ci`, `chore`).
+- **Documentación como código:** diagramas en Mermaid versionados junto al proyecto.
+
+## Atributos de calidad (ISO/IEC 25010)
+
+| Atributo | Cómo lo atiende la arquitectura |
+|---|---|
+| Seguridad | JWT, roles, BCrypt, validación de entradas y auditoría |
+| Mantenibilidad | Capas, bajo acoplamiento, configuración externalizada y pruebas |
+| Fiabilidad | Transacciones, validación de stock y manejo centralizado de errores |
+| Capacidad de prueba | Lógica de negocio aislada y probada sin base de datos |
+| Portabilidad | Base de datos en Docker y CI en un entorno limpio |
+| Escalabilidad | API stateless, preparada para varias instancias |
 
 ## Pruebas y CI
 
