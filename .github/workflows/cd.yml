@@ -1,0 +1,48 @@
+name: CD - Imágenes Docker
+
+# Solo se ejecuta cuando el CI terminó en main
+on:
+  workflow_run:
+    workflows: ["CI Backend"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publicar:
+    # Y solo si el CI pasó (pruebas en verde)
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código probado
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Iniciar sesión en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar la imagen del backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ghcr.io/miguelluengasolaya/ecommerce-tgs-backend:latest
+            ghcr.io/miguelluengasolaya/ecommerce-tgs-backend:${{ github.event.workflow_run.head_sha }}
+
+      - name: Construir y publicar la imagen del frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ghcr.io/miguelluengasolaya/ecommerce-tgs-frontend:latest
+            ghcr.io/miguelluengasolaya/ecommerce-tgs-frontend:${{ github.event.workflow_run.head_sha }}
